@@ -16,7 +16,7 @@
       --border: #2e3446;
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -269,7 +269,7 @@
         </div>
 
         <div class="muted">
-          Scrivi il nome stampato in alto sulla scheda (es. <em>Bismuto</em>, <em>Toroide</em>): non vedrai l'elenco completo dei nomi futuri.
+          Scrivi il nome stampato in alto sulla scheda: non vedrai l'elenco completo dei nomi futuri.
         </div>
 
         <div class="search-box">
@@ -380,6 +380,24 @@
           parts.push(`<strong>R${Number(r) + 1}:</strong> ${mapDigits(rm)}`);
         });
       }
+
+      const overrides = legends.cell_overrides || it.cell_overrides || {};
+      const ovEntries = Object.entries(overrides);
+      if (ovEntries.length) {
+        const formattedOv = ovEntries
+          .map(([coord, hx]) => {
+            const [rStr, cStr] = String(coord).split(",");
+            const code = hexToCode.get(String(hx).toUpperCase()) || hx;
+            const rNum = Number(rStr) + 1;
+            const cNum = Number(cStr) + 1;
+            return Number.isFinite(rNum) && Number.isFinite(cNum)
+              ? `(R${rNum},C${cNum})→${code}`
+              : `${coord}→${code}`;
+          })
+          .join(" · ");
+        parts.push(`<strong>Singole celle:</strong> ${formattedOv}`);
+      }
+
       document.getElementById("rulesBox").innerHTML = parts.length
         ? parts.join("<br>")
         : "Usa i quadratini colore qui sopra per associare i codici C1..Cn.";
