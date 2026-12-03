@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sudoku Advent — Scanner & Mappa Poster</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1116;
+      --panel: #181b24;
+      --panel-2: #222634;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #7c5cff;
+      --ok: #22c55e;
+      --border: #2e3446;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+    }
+
+    .app {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+
+    header {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    h1 { font-size: 1.1rem; margin: 0; }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button, label.btn, select, input[type="number"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    button.success {
+      background: #166534;
+      border-color: var(--ok);
+      font-weight: 600;
+    }
+
+    input[type="file"] { display: none; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .camera-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #090a0d;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video, canvas.preview-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .reticle {
+      position: absolute;
+      width: 66%;
+      aspect-ratio: 1 / 1;
+      border: 2px dashed rgba(124, 92, 255, 0.9);
+      border-radius: 10px;
+      pointer-events: none;
+      box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+    }
+
+    .grid-9x9 {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+      border: 2.5px solid #fff;
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--panel-2);
+    }
+
+    .g-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-right: 1px solid rgba(255, 255, 255, 0.16);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .g-cell input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding: 0;
+      border-radius: 0;
+    }
+
+    .g-cell:nth-child(9n) { border-right: none; }
+    .g-cell.br { border-right: 2.5px solid #fff; }
+    .g-cell.bb { border-bottom: 2.5px solid #fff; }
+
+    .match-banner {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .match-banner.found {
+      border-color: var(--ok);
+      background: #14532d33;
+    }
+
+    .poster-wrap {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    @media (max-width: 560px) {
+      .poster-wrap { grid-template-columns: 1fr; }
+    }
+
+    .poster-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+
+    .p-slot {
+      aspect-ratio: 1 / 1;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.68rem;
+      cursor: pointer;
+      padding: 2px;
+      text-align: center;
+    }
+
+    .p-slot.placed {
+      border-color: var(--ok);
+      box-shadow: inset 0 0 0 1px var(--ok);
+    }
+
+    .p-slot.target {
+      outline: 3px solid #facc15;
+      animation: pulse 1s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.05); }
+    }
+
+    .mosaic-grid {
+      display: grid;
+      grid-template-columns: repeat(54, 1fr);
+      width: 100%;
+      aspect-ratio: 54 / 108;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      background: #11131a;
+    }
+
+    .m-px {
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Sudoku Advent — Scanner & Posizionamento 6×12</h1>
+        <div class="muted" id="statusBar">Caricamento sudokus_72.json...</div>
+      </div>
+      <div class="controls">
+        <label class="btn">
+          Carica JSON
+          <input type="file" id="jsonInput" accept=".json" />
+        </label>
+        <button id="resetPlacedBtn">Reset pezzi</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- Sinistra: Fotocamera + Griglia di verifica/inserimento rapido -->
+      <div class="card">
+        <div class="card-head">
+          <strong>1. Scannerizza Sudoku finito</strong>
+          <span class="muted" id="ocrState">Pronto</span>
+        </div>
+
+        <div class="camera-box">
+          <video id="video" playsinline autoplay muted></video>
+          <canvas id="captureCanvas" class="preview-img" style="display:none;"></canvas>
+          <div class="reticle"></div>
+        </div>
+
+        <div class="controls">
+          <button class="primary" id="startCamBtn">Avvia camera</button>
+          <button id="scanFrameBtn">Leggi griglia</button>
+          <label class="btn">
+            Foto da galleria
+            <input type="file" id="photoInput" accept="image/*" />
+          </label>
+          <button id="clearGridBtn">Svuota griglia</button>
+        </div>
+
+        <div class="muted">
+          Se la camera non legge qualche cifra, tocca le caselle qui sotto e inserisci i numeri che vedi: basta anche solo 4–6 cifre per trovare il Sudoku esatto.
+        </div>
+
+        <div class="grid-9x9" id="inputGrid"></div>
+      </div>
+
+      <!-- Destra: Risultato match + Mappa poster 6x12 + Mosaico live -->
+      <div class="card">
+        <div class="card-head">
+          <strong>2. Dove va nel poster (6×12)</strong>
+          <span class="muted" id="placedCounter">0 / 72 inseriti</span>
+        </div>
+
+        <div class="match-banner" id="matchBanner">
+          <strong id="matchTitle">Nessun Sudoku riconosciuto ancora</strong>
+          <div class="muted" id="matchDetail">Inquadra un Sudoku completato o inserisci alcuni numeri nella griglia.</div>
+          <div class="controls" style="margin-top: 4px;">
+            <button class="success" id="confirmPlaceBtn" disabled>Conferma posizione sul poster</button>
+            <select id="manualSudokuSelect"></select>
+          </div>
+        </div>
+
+        <div class="poster-wrap">
+          <div>
+            <div class="card-head" style="margin-bottom: 6px;">
+              <strong style="font-size: 0.9rem;">Mappa griglia (Riga, Col)</strong>
+              <span class="muted">Verde = già messo</span>
+            </div>
+            <div class="poster-grid" id="posterGrid"></div>
+          </div>
+
+          <div>
+            <div class="card-head" style="margin-bottom: 6px;">
+              <strong style="font-size: 0.9rem;">Quadro 54×108 (pezzi sbloccati)</strong>
+              <span class="muted" id="mosaicPct">0%</span>
+            </div>
+            <div class="mosaic-grid" id="mosaicGrid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PLACED_KEY = "sudoku_advent_placed_v1";
+    let items = [];
+    let placedIds = new Set(JSON.parse(localStorage.getItem(PLACED_KEY) || "[]"));
+    let matchedItem = null;
+    let userGrid = Array.from({ length: 9 }, () => Array(9).fill(0));
+    let stream = null;
+
+    const video = document.getElementById("video");
+    const captureCanvas = document.getElementById("captureCanvas");
+
+    function savePlaced() {
+      localStorage.setItem(PLACED_KEY, JSON.stringify([...placedIds]));
+      renderPosterAndMosaic();
+    }
+
+    function buildInputGrid() {
+      const el = document.getElementById("inputGrid");
+      el.innerHTML = "";
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const cell = document.createElement("div");
+          cell.className = "g-cell";
+          if (c === 2 || c === 5) cell.classList.add("br");
+          if (r === 2 || r === 5) cell.classList.add("bb");
+
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.inputMode = "numeric";
+          inp.maxLength = 1;
+          inp.value = userGrid[r][c] ? String(userGrid[r][c]) : "";
+          inp.oninput = () => {
+            const cleaned = inp.value.replace(/[^1-9]/g, "");
+            inp.value = cleaned;
+            userGrid[r][c] = cleaned ? Number(cleaned) : 0;
+            findBestMatch();
+          };
+          cell.appendChild(inp);
+          el.appendChild(cell);
+        }
+      }
+    }
+
+    function syncInputGridUI() {
+      const inputs = document.querySelectorAll("#inputGrid input");
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          inputs[r * 9 + c].value = userGrid[r][c] ? String(userGrid[r][c]) : "";
+        }
+      }
+    }
+
+    function findBestMatch() {
+      if (!items.length) return;
+      const nonZero = [];
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          if (userGrid[r][c] !== 0) nonZero.push([r, c, userGrid[r][c]]);
+        }
+      }
+
+      if (nonZero.length === 0) {
+        matchedItem = null;
+        renderMatchBanner(null, 0, 0);
+        return;
+      }
+
+      let best = null;
+      let bestScore = -1;
+      let secondScore = -1;
+
+      for (const it of items) {
+        let score = 0;
+        for (const [r, c, val] of nonZero) {
+          const pVal = it.puzzle?.[r]?.[c] ?? 0;
+          const sVal = it.solution?.[r]?.[c] ?? 0;
+          if (pVal === val) score += 3;
+          else if (sVal === val) score += 1;
+          else if (pVal !== 0) score -= 2;
+        }
+        if (score > bestScore) {
+          secondScore = bestScore;
+          bestScore = score;
+          best = it;
+        } else if (score > secondScore) {
+          secondScore = score;
+        }
+      }
+
+      matchedItem = bestScore > 0 ? best : null;
+      renderMatchBanner(matchedItem, bestScore, secondScore);
+      renderPosterAndMosaic();
+    }
+
+    function renderMatchBanner(item, bestScore, secondScore) {
+      const banner = document.getElementById("matchBanner");
+      const title = document.getElementById("matchTitle");
+      const detail = document.getElementById("matchDetail");
+      const btn = document.getElementById("confirmPlaceBtn");
+      const sel = document.getElementById("manualSudokuSelect");
+
+      if (!item) {
+        banner.classList.remove("found");
+        title.textContent = "Nessun match chiaro";
+        detail.textContent = "Inserisci o inquadra più numeri della griglia per identificare il pezzo.";
+        btn.disabled = true;
+        return;
+      }
+
+      sel.value = String(item.id);
+      const confidence = bestScore > secondScore ? "Match sicuro" : "Match possibile";
+      banner.classList.add("found");
+      title.textContent = `Riconosciuto Sudoku #${item.id} → Riga ${item.grid_pos.row}, Colonna ${item.grid_pos.col}`;
+      detail.textContent = `${confidence} (punteggio ${bestScore}). Posizionalo alla riga ${item.grid_pos.row}, colonna ${item.grid_pos.col} del poster 6×12.`;
+      btn.disabled = false;
+    }
+
+    function buildPosterAndMosaicShell() {
+      const poster = document.getElementById("posterGrid");
+      const mosaic = document.getElementById("mosaicGrid");
+      poster.innerHTML = "";
+      mosaic.innerHTML = "";
+
+      const sorted = [...items].sort(
+        (a, b) => (a.grid_pos.row - b.grid_pos.row) || (a.grid_pos.col - b.grid_pos.col)
+      );
+
+      sorted.forEach((it) => {
+        const slot = document.createElement("div");
+        slot.className = "p-slot";
+        slot.dataset.id = String(it.id);
+        slot.innerHTML = `<strong>R${it.grid_pos.row}C${it.grid_pos.col}</strong><span>#${it.id}</span>`;
+        slot.onclick = () => {
+          matchedItem = it;
+          document.getElementById("manualSudokuSelect").value = String(it.id);
+          renderMatchBanner(it, 99, 0);
+          renderPosterAndMosaic();
+        };
+        poster.appendChild(slot);
+      });
+
+      for (let i = 0; i < 54 * 108; i++) {
+        const px = document.createElement("div");
+        px.className = "m-px";
+        px.style.background = "#141720";
+        mosaic.appendChild(px);
+      }
+    }
+
+    function renderPosterAndMosaic() {
+      if (!items.length) return;
+      document.getElementById("placedCounter").textContent = `${placedIds.size} / ${items.length} inseriti`;
+      const pct = Math.round((placedIds.size / items.length) * 100);
+      document.getElementById("mosaicPct").textContent = `${pct}%`;
+
+      document.querySelectorAll(".p-slot").forEach((el) => {
+        const id = Number(el.dataset.id);
+        el.classList.toggle("placed", placedIds.has(id));
+        el.classList.toggle("target", Boolean(matchedItem && matchedItem.id === id));
+      });
+
+      const pxEls = document.querySelectorAll("#mosaicGrid .m-px");
+      for (let i = 0; i < pxEls.length; i++) {
+        pxEls[i].style.background = "#141720";
+      }
+
+      for (const it of items) {
+        if (!placedIds.has(it.id)) continue;
+        const rOff = (it.grid_pos.row - 1) * 9;
+        const cOff = (it.grid_pos.col - 1) * 9;
+        const hexGrid = it.rendered_hex || [];
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            const x = cOff + c;
+            const y = rOff + r;
+            const hx = hexGrid[r]?.[c] || "#666666";
+            pxEls[y * 54 + x].style.background = hx;
+          }
+        }
+      }
+    }
+
+    async function runOcrOnCanvas(sourceEl) {
+      const ctx = captureCanvas.getContext("2d");
+      const w = sourceEl.videoWidth || sourceEl.width || 640;
+      const h = sourceEl.videoHeight || sourceEl.height || 480;
+      captureCanvas.width = w;
+      captureCanvas.height = h;
+      ctx.drawImage(sourceEl, 0, 0, w, h);
+
+      // Ritaglia il riquadro centrale mirato
+      const side = Math.min(w, h) * 0.66;
+      const sx = (w - side) / 2;
+      const sy = (h - side) / 2;
+
+      const cropCanvas = document.createElement("canvas");
+      cropCanvas.width = 540;
+      cropCanvas.height = 540;
+      const cctx = cropCanvas.getContext("2d");
+      cctx.drawImage(captureCanvas, sx, sy, side, side, 0, 0, 540, 540);
+
+      document.getElementById("ocrState").textContent = "Lettura cifre...";
+      const { data } = await Tesseract.recognize(cropCanvas, "eng", {
+        tessedit_char_whitelist: "123456789",
+      });
+
+      // Prova ad associare i numeri riconosciuti alle celle approssimative 9x9
+      const cellPx = 540 / 9;
+      let detectedCount = 0;
+      for (const word of data.words || []) {
+        const digitMatch = (word.text || "").match(/[1-9]/);
+        if (!digitMatch) continue;
+        const bbox = word.bbox;
+        const cx = (bbox.x0 + bbox.x1) / 2;
+        const cy = (bbox.y0 + bbox.y1) / 2;
+        const col = Math.min(8, Math.max(0, Math.floor(cx / cellPx)));
+        const row = Math.min(8, Math.max(0, Math.floor(cy / cellPx)));
+        userGrid[row][col] = Number(digitMatch[0]);
+        detectedCount++;
+      }
+
+      syncInputGridUI();
+      findBestMatch();
+      document.getElementById("ocrState").textContent =
+        detectedCount > 0 ? `Trovate ${detectedCount} cifre` : "Poche cifre lette, rifinisci a mano";
+    }
+
+    async function startCamera() {
+      try {
+        if (stream) stream.getTracks().forEach((t) => t.stop());
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
+        captureCanvas.style.display = "none";
+        video.style.display = "block";
+        video.srcObject = stream;
+        document.getElementById("ocrState").textContent = "Camera attiva";
+      } catch {
+        document.getElementById("ocrState").textContent = "Camera non disponibile, usa 'Foto da galleria' o la griglia";
+      }
+    }
+
+    function initDataset(data) {
+      items = data;
+      document.getElementById("statusBar").textContent = `Caricati ${items.length} Sudoku`;
+      const sel = document.getElementById("manualSudokuSelect");
+      sel.innerHTML = "";
+      items.forEach((it) => {
+        const opt = document.createElement("option");
+        opt.value = String(it.id);
+        opt.textContent = `#${it.id} (R${it.grid_pos.row},C${it.grid_pos.col})`;
+        sel.appendChild(opt);
+      });
+      sel.onchange = () => {
+        const found = items.find((x) => String(x.id) === sel.value);
+        if (found) {
+          matchedItem = found;
+          renderMatchBanner(found, 99, 0);
+          renderPosterAndMosaic();
+        }
+      };
+
+      buildPosterAndMosaicShell();
+      renderPosterAndMosaic();
+    }
+
+    document.getElementById("startCamBtn").onclick = startCamera;
+    document.getElementById("scanFrameBtn").onclick = () => {
+      if (video.srcObject) runOcrOnCanvas(video);
+      else startCamera().then(() => setTimeout(() => runOcrOnCanvas(video), 600));
+    };
+
+    document.getElementById("photoInput").onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        video.style.display = "none";
+        captureCanvas.style.display = "block";
+        runOcrOnCanvas(img);
+      };
+      img.src = URL.createObjectURL(file);
+    };
+
+    document.getElementById("clearGridBtn").onclick = () => {
+      userGrid = Array.from({ length: 9 }, () => Array(9).fill(0));
+      syncInputGridUI();
+      findBestMatch();
+    };
+
+    document.getElementById("confirmPlaceBtn").onclick = () => {
+      if (!matchedItem) return;
+      placedIds.add(matchedItem.id);
+      savePlaced();
+    };
+
+    document.getElementById("resetPlacedBtn").onclick = () => {
+      placedIds.clear();
+      savePlaced();
+    };
+
+    document.getElementById("jsonInput").onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          initDataset(JSON.parse(reader.result));
+        } catch {
+          document.getElementById("statusBar").textContent = "JSON non valido";
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    buildInputGrid();
+
+    fetch("sudokus_72.json")
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
+      .then(initDataset)
+      .catch(() => {
+        document.getElementById("statusBar").textContent =
+          "Apri con un server locale oppure carica sudokus_72.json con il bottone in alto";
+      });
+  </script>
+</body>
+</html>
