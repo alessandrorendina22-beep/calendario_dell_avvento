@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sudoku Advent — Guida & Mappa 6×12</title>
+  <title>Sudoku Advent — Colori & Mappa 6×12</title>
   <style>
     :root {
       --bg: #0f1116;
@@ -108,58 +108,37 @@
       flex-wrap: wrap;
     }
 
-    .quick-id-box {
+    .search-box {
       display: flex;
       gap: 8px;
       align-items: center;
       flex-wrap: wrap;
     }
 
-    .quick-id-box input {
-      width: 90px;
-      text-align: center;
-      font-weight: 700;
+    .search-box input {
+      flex: 1;
+      min-width: 190px;
+      font-weight: 600;
     }
 
-    .grid-9x9 {
-      display: grid;
-      grid-template-columns: repeat(9, 1fr);
-      width: 100%;
-      max-width: 340px;
-      aspect-ratio: 1 / 1;
-      margin: 0 auto;
-      border: 2.5px solid #fff;
-      border-radius: 6px;
-      overflow: hidden;
-      background: var(--panel-2);
-    }
-
-    .g-cell {
+    .suggestions {
       display: flex;
-      align-items: center;
-      justify-content: center;
-      border-right: 1px solid rgba(255, 255, 255, 0.16);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-      font-weight: 700;
-      font-size: 0.95rem;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
-    .g-cell input {
-      width: 100%;
-      height: 100%;
-      border: none;
-      background: transparent;
-      color: var(--text);
-      text-align: center;
-      font-weight: 700;
-      font-size: 0.95rem;
-      padding: 0;
-      border-radius: 0;
+    .chip {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.84rem;
+      cursor: pointer;
     }
 
-    .g-cell:nth-child(9n) { border-right: none; }
-    .g-cell.br { border-right: 2.5px solid #fff; }
-    .g-cell.bb { border-bottom: 2.5px solid #fff; }
+    .chip:hover {
+      border-color: var(--accent);
+    }
 
     .swatch-row {
       display: flex;
@@ -235,7 +214,6 @@
       align-items: center;
       justify-content: center;
       font-size: 0.68rem;
-      cursor: pointer;
       padding: 2px;
       text-align: center;
     }
@@ -283,37 +261,30 @@
     </header>
 
     <div class="layout">
-      <!-- Sinistra: Selezione rapida ID / Giorno + Griglia filtro opzionale + Legenda colori -->
+      <!-- Sinistra: Ricerca per nome + Legenda colori -->
       <div class="card">
         <div class="card-head">
-          <strong>1. Scegli Sudoku o cerca per cifre</strong>
+          <strong>1. Cerca per nome del Sudoku</strong>
           <span class="muted" id="activeBadge">Nessun blocco</span>
         </div>
 
-        <div class="quick-id-box">
-          <span class="muted">Numero # (1–72):</span>
-          <input type="number" id="idJumpInput" min="1" max="72" placeholder="#" />
-          <button class="primary" id="idJumpBtn">Apri #</button>
-          <select id="sudokuSelect"></select>
-        </div>
-
         <div class="muted">
-          Oppure inserisci 3–5 cifre note nella griglia qui sotto per trovare il blocco corrispondente senza OCR:
+          Scrivi il nome stampato in alto sulla scheda (es. <em>Bismuto</em>, <em>Toroide</em>): non vedrai l'elenco completo dei nomi futuri.
         </div>
 
-        <div class="grid-9x9" id="filterGrid"></div>
-
-        <div class="controls">
-          <button id="matchFilterBtn">Cerca match cifre</button>
-          <button id="clearFilterBtn">Svuota cifre</button>
+        <div class="search-box">
+          <input type="text" id="nameSearchInput" placeholder="Scrivi il nome del Sudoku..." autocomplete="off" />
+          <button class="primary" id="openNameBtn">Apri</button>
         </div>
+
+        <div class="suggestions" id="suggestionsBox"></div>
 
         <div class="card-head" style="margin-top: 4px;">
           <strong>Colori del blocco selezionato</strong>
           <span class="muted" id="modeText"></span>
         </div>
         <div class="swatch-row" id="swatchRow"></div>
-        <div id="rulesBox" class="rule-box">Seleziona un Sudoku per vedere i codici colore.</div>
+        <div id="rulesBox" class="rule-box">Cerca e apri il nome di un Sudoku per vedere i codici colore.</div>
       </div>
 
       <!-- Destra: Posizione nel poster 6x12 + Mosaico -->
@@ -325,7 +296,7 @@
 
         <div class="match-banner" id="matchBanner">
           <strong id="matchTitle">Nessun Sudoku selezionato</strong>
-          <div class="muted" id="matchDetail">Scegli un numero # o tocca una casella sulla mappa 6×12.</div>
+          <div class="muted" id="matchDetail">Cerca il nome del Sudoku a sinistra per vedere riga e colonna nel poster.</div>
           <div class="controls">
             <button class="success" id="confirmPlaceBtn" disabled>Segna pezzo messo sul poster</button>
           </div>
@@ -357,80 +328,10 @@
     let items = [];
     let placedIds = new Set(JSON.parse(localStorage.getItem(PLACED_KEY) || "[]"));
     let currentItem = null;
-    let filterGrid = Array.from({ length: 9 }, () => Array(9).fill(0));
-
-    function getDayForId(id) {
-      const idx = Math.max(0, id - 1);
-      let count = 0;
-      for (let d = 1; d <= 25; d++) {
-        const n = d <= 22 ? 3 : 2;
-        if (idx < count + n) return d;
-        count += n;
-      }
-      return 25;
-    }
 
     function savePlaced() {
       localStorage.setItem(PLACED_KEY, JSON.stringify([...placedIds]));
       renderPosterAndMosaic();
-    }
-
-    function buildFilterGrid() {
-      const el = document.getElementById("filterGrid");
-      el.innerHTML = "";
-      for (let r = 0; r < 9; r++) {
-        for (let c = 0; c < 9; c++) {
-          const cell = document.createElement("div");
-          cell.className = "g-cell";
-          if (c === 2 || c === 5) cell.classList.add("br");
-          if (r === 2 || r === 5) cell.classList.add("bb");
-
-          const inp = document.createElement("input");
-          inp.type = "text";
-          inp.inputMode = "numeric";
-          inp.maxLength = 1;
-          inp.oninput = () => {
-            const v = inp.value.replace(/[^1-9]/g, "");
-            inp.value = v;
-            filterGrid[r][c] = v ? Number(v) : 0;
-            matchFromFilter();
-          };
-          cell.appendChild(inp);
-          el.appendChild(cell);
-        }
-      }
-    }
-
-    function clearFilterInputs() {
-      filterGrid = Array.from({ length: 9 }, () => Array(9).fill(0));
-      document.querySelectorAll("#filterGrid input").forEach((i) => (i.value = ""));
-    }
-
-    function matchFromFilter() {
-      if (!items.length) return;
-      const clues = [];
-      for (let r = 0; r < 9; r++) {
-        for (let c = 0; c < 9; c++) {
-          if (filterGrid[r][c] !== 0) clues.push([r, c, filterGrid[r][c]]);
-        }
-      }
-      if (!clues.length) return;
-
-      let best = null;
-      let bestScore = -1;
-      for (const it of items) {
-        let score = 0;
-        for (const [r, c, val] of clues) {
-          if ((it.puzzle?.[r]?.[c] ?? 0) === val) score += 3;
-          else if ((it.solution?.[r]?.[c] ?? 0) === val) score += 1;
-          else if ((it.puzzle?.[r]?.[c] ?? 0) !== 0) score -= 2;
-        }
-        if (score > bestScore) {
-          bestScore = score;
-          best = it;
-        }
-      }
-      if (best && bestScore > 0) selectItem(best);
     }
 
     function renderLegendForItem(it) {
@@ -487,16 +388,16 @@
     function selectItem(it) {
       if (!it) return;
       currentItem = it;
-      const day = getDayForId(it.id);
+      const label = it.codename || `#${it.id}`;
 
-      document.getElementById("sudokuSelect").value = String(it.id);
-      document.getElementById("idJumpInput").value = String(it.id);
-      document.getElementById("activeBadge").textContent = `Giorno ${day} · #${it.id}`;
+      document.getElementById("activeBadge").textContent = label;
+      document.getElementById("nameSearchInput").value = label;
+      document.getElementById("suggestionsBox").innerHTML = "";
 
       const banner = document.getElementById("matchBanner");
       banner.classList.add("found");
       document.getElementById("matchTitle").textContent =
-        `Sudoku #${it.id} (Giorno ${day}) → Riga ${it.grid_pos.row}, Colonna ${it.grid_pos.col}`;
+        `${label} → Riga ${it.grid_pos.row}, Colonna ${it.grid_pos.col}`;
       document.getElementById("matchDetail").textContent =
         `Posizione nel poster 6×12: Riga ${it.grid_pos.row}, Colonna ${it.grid_pos.col}.`;
       document.getElementById("confirmPlaceBtn").disabled = false;
@@ -519,8 +420,7 @@
         const slot = document.createElement("div");
         slot.className = "p-slot";
         slot.dataset.id = String(it.id);
-        slot.innerHTML = `<strong>R${it.grid_pos.row}C${it.grid_pos.col}</strong><span>#${it.id}</span>`;
-        slot.onclick = () => selectItem(it);
+        slot.innerHTML = `<strong>R${it.grid_pos.row}C${it.grid_pos.col}</strong>`;
         poster.appendChild(slot);
       });
 
@@ -560,34 +460,46 @@
       }
     }
 
+    function updateSuggestions() {
+      const q = document.getElementById("nameSearchInput").value.trim().toLowerCase();
+      const box = document.getElementById("suggestionsBox");
+      box.innerHTML = "";
+      if (!q || !items.length) return;
+
+      const matches = items
+        .filter((it) => (it.codename || "").toLowerCase().includes(q))
+        .slice(0, 6);
+
+      matches.forEach((it) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chip";
+        chip.textContent = it.codename || `#${it.id}`;
+        chip.onclick = () => selectItem(it);
+        box.appendChild(chip);
+      });
+    }
+
+    function openByTypedName() {
+      const q = document.getElementById("nameSearchInput").value.trim().toLowerCase();
+      if (!q || !items.length) return;
+      const exact = items.find((it) => (it.codename || "").toLowerCase() === q);
+      const partial = exact || items.find((it) => (it.codename || "").toLowerCase().includes(q));
+      if (partial) selectItem(partial);
+    }
+
     function initDataset(data) {
       items = data;
       document.getElementById("statusBar").textContent = `Caricati ${items.length} Sudoku`;
-      const sel = document.getElementById("sudokuSelect");
-      sel.innerHTML = "";
-      items.forEach((it) => {
-        const opt = document.createElement("option");
-        opt.value = String(it.id);
-        opt.textContent = `#${it.id} · G${getDayForId(it.id)} (R${it.grid_pos.row},C${it.grid_pos.col})`;
-        sel.appendChild(opt);
-      });
-      sel.onchange = () => {
-        const found = items.find((x) => String(x.id) === sel.value);
-        if (found) selectItem(found);
-      };
-
       buildPosterAndMosaicShell();
-      selectItem(items[0]);
+      renderPosterAndMosaic();
     }
 
-    document.getElementById("idJumpBtn").onclick = () => {
-      const targetId = Number(document.getElementById("idJumpInput").value);
-      const found = items.find((x) => x.id === targetId);
-      if (found) selectItem(found);
-    };
-
-    document.getElementById("matchFilterBtn").onclick = matchFromFilter;
-    document.getElementById("clearFilterBtn").onclick = clearFilterInputs;
+    document.getElementById("nameSearchInput").addEventListener("input", updateSuggestions);
+    document.getElementById("nameSearchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") openByTypedName();
+    });
+    document.getElementById("openNameBtn").onclick = openByTypedName;
 
     document.getElementById("confirmPlaceBtn").onclick = () => {
       if (!currentItem) return;
@@ -613,8 +525,6 @@
       };
       reader.readAsText(file);
     };
-
-    buildFilterGrid();
 
     fetch("sudokus_72.json")
       .then((r) => {
