@@ -161,6 +161,12 @@
       box-shadow: 0 4px 14px rgba(34, 197, 94, 0.25);
     }
 
+    button.secondary-soft {
+      background: rgba(23, 44, 35, 0.72);
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
     button:disabled {
       opacity: 0.45;
       cursor: not-allowed;
@@ -365,11 +371,38 @@
       height: 100%;
       transition: background 0.3s ease;
     }
+
+    .stealth-footer {
+      display: flex;
+      justify-content: flex-start;
+      padding-top: 2px;
+    }
+
+    button.stealth-reset {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.68rem;
+      padding: 2px 4px;
+      border-radius: 4px;
+      opacity: 0.14;
+      transform: none;
+      box-shadow: none;
+    }
+
+    button.stealth-reset:hover,
+    button.stealth-reset:focus-visible {
+      opacity: 0.72;
+      border: none;
+      transform: none;
+      color: #fda4af;
+    }
   </style>
 </head>
 <body>
   <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
   <input type="file" id="jsonInput" accept=".json" />
+  <input type="file" id="progressInput" accept=".json" />
 
   <div class="app">
     <header>
@@ -391,6 +424,7 @@
         <div class="search-box">
           <input type="text" id="nameSearchInput" placeholder="Scrivi il nome del Sudoku..." autocomplete="off" spellcheck="false" />
           <button class="primary" id="openNameBtn">Apri</button>
+          <button class="secondary-soft" id="clearSearchBtn" type="button">Pulisci</button>
         </div>
 
         <div class="card-head" style="margin-top: 4px;">
@@ -423,6 +457,7 @@
           <div class="muted" id="matchDetail">Scrivi il nome del Sudoku a sinistra per vedere riga e colonna nel poster.</div>
           <div class="controls">
             <button class="success" id="confirmPlaceBtn" disabled>Segna pezzo messo sul poster</button>
+            <button class="secondary-soft" id="togglePlaceBtn" disabled>Stato pezzo</button>
           </div>
         </div>
 
@@ -444,6 +479,10 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="stealth-footer">
+      <button class="stealth-reset" id="stealthResetBtn" type="button" tabindex="-1">reset</button>
     </div>
   </div>
 
@@ -471,8 +510,25 @@
       }
     }
 
+    function updatePlaceButtons() {
+      const confirmBtn = document.getElementById("confirmPlaceBtn");
+      const toggleBtn = document.getElementById("togglePlaceBtn");
+      if (!currentItem) {
+        confirmBtn.disabled = true;
+        toggleBtn.disabled = true;
+        toggleBtn.textContent = "Stato pezzo";
+        return;
+      }
+      const isPlaced = placedIds.has(currentItem.id);
+      confirmBtn.disabled = isPlaced;
+      confirmBtn.textContent = isPlaced ? "Già messo sul poster" : "Segna pezzo messo sul poster";
+      toggleBtn.disabled = false;
+      toggleBtn.textContent = isPlaced ? "Rimuovi da messi" : "Segna come messo";
+    }
+
     function savePlaced() {
       localStorage.setItem(PLACED_KEY, JSON.stringify([...placedIds]));
+      updatePlaceButtons();
       renderPosterAndMosaic();
     }
 
@@ -555,8 +611,8 @@
         `${label} → Riga ${it.grid_pos.row}, Colonna ${it.grid_pos.col}`;
       document.getElementById("matchDetail").textContent =
         `Posizione nel poster 6×12: Riga ${it.grid_pos.row}, Colonna ${it.grid_pos.col}.`;
-      document.getElementById("confirmPlaceBtn").disabled = false;
 
+      updatePlaceButtons();
       renderColorsAndPreview(it);
       renderPosterAndMosaic();
     }
@@ -635,20 +691,76 @@
 
     window.sudokuAdventAdmin = {
       openJsonPicker: () => document.getElementById("jsonInput").click(),
+      openProgressPicker: () => document.getElementById("progressInput").click(),
       resetPlaced: () => {
         placedIds.clear();
         savePlaced();
       },
+      unplaceCurrent: () => {
+        if (!currentItem) return false;
+        placedIds.delete(currentItem.id);
+        savePlaced();
+        return true;
+      },
+      unplaceId: (id) => {
+        placedIds.delete(Number(id));
+        savePlaced();
+      },
+      exportProgress: () => {
+        const blob = new Blob([JSON.stringify([...placedIds])], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "sudoku_advent_progress.json";
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      importProgress: (rawOrArray) => {
+        const arr = Array.isArray(rawOrArray) ? rawOrArray : JSON.parse(rawOrArray);
+        placedIds = new Set(arr.map(Number).filter((n) => Number.isFinite(n)));
+        savePlaced();
+      },
     };
+
+    document.getElementById("stealthResetBtn").onclick = () => {
+      if (confirm("Vuoi azzerare tutti i pezzi messi sul poster?")) {
+        placedIds.clear();
+        savePlaced();
+      }
+    };
+
+    document.addEventListener("keydown", (e) => {
+      if (e.altKey && e.shiftKey && e.key.toLowerCase() === "r") {
+        if (confirm("Vuoi azzerare tutti i pezzi messi sul poster?")) {
+          placedIds.clear();
+          savePlaced();
+        }
+      }
+    });
 
     document.getElementById("nameSearchInput").addEventListener("keydown", (e) => {
       if (e.key === "Enter") openByTypedName();
     });
     document.getElementById("openNameBtn").onclick = openByTypedName;
 
+    document.getElementById("clearSearchBtn").onclick = () => {
+      document.getElementById("nameSearchInput").value = "";
+      document.getElementById("nameSearchInput").focus();
+    };
+
     document.getElementById("confirmPlaceBtn").onclick = () => {
       if (!currentItem) return;
       placedIds.add(currentItem.id);
+      savePlaced();
+    };
+
+    document.getElementById("togglePlaceBtn").onclick = () => {
+      if (!currentItem) return;
+      if (placedIds.has(currentItem.id)) {
+        placedIds.delete(currentItem.id);
+      } else {
+        placedIds.add(currentItem.id);
+      }
       savePlaced();
     };
 
@@ -666,8 +778,23 @@
       reader.readAsText(file);
     };
 
+    document.getElementById("progressInput").onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          window.sudokuAdventAdmin.importProgress(reader.result);
+        } catch {
+          console.warn("File progressi non valido");
+        }
+      };
+      reader.readAsText(file);
+    };
+
     spawnSnowflakes();
     buildEmptyColoredPreview();
+    updatePlaceButtons();
 
     fetch("sudokus_72.json")
       .then((r) => {
