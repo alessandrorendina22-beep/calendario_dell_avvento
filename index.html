@@ -108,6 +108,7 @@
       gap: 10px;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(245, 196, 81, 0.16);
       backdrop-filter: blur(8px);
+      position: relative;
     }
 
     h1 {
@@ -124,6 +125,28 @@
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
+      position: relative;
+    }
+
+    .tools-popover {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      background: #0d1d16;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 168px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+      z-index: 20;
+      animation: fadePop 0.18s ease;
+    }
+
+    .tools-popover[hidden] {
+      display: none;
     }
 
     button, label.btn, select, input[type="number"], input[type="text"] {
@@ -159,6 +182,25 @@
       border-color: #86efac;
       font-weight: 700;
       box-shadow: 0 4px 14px rgba(34, 197, 94, 0.25);
+    }
+
+    button.ghost-btn {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: rgba(16, 33, 25, 0.7);
+    }
+
+    button.danger-item {
+      color: #fda4af;
+      border-color: rgba(225, 29, 72, 0.35);
+      text-align: left;
+    }
+
+    .tools-popover label.btn,
+    .tools-popover button {
+      width: 100%;
+      text-align: left;
     }
 
     button:disabled {
@@ -384,11 +426,14 @@
         <div class="muted" id="statusBar">Caricamento sudokus_72.json...</div>
       </div>
       <div class="controls">
-        <label class="btn">
-          Carica JSON
-          <input type="file" id="jsonInput" accept=".json" />
-        </label>
-        <button id="resetPlacedBtn">Reset pezzi</button>
+        <button class="ghost-btn" id="toolsToggleBtn" type="button" aria-expanded="false">⋯</button>
+        <div class="tools-popover" id="toolsPopover" hidden>
+          <label class="btn">
+            Carica JSON
+            <input type="file" id="jsonInput" accept=".json" />
+          </label>
+          <button class="danger-item" id="resetPlacedBtn" type="button">Reset pezzi</button>
+        </div>
       </div>
     </header>
 
@@ -653,6 +698,28 @@
       renderPosterAndMosaic();
     }
 
+    const toolsBtn = document.getElementById("toolsToggleBtn");
+    const toolsPopover = document.getElementById("toolsPopover");
+
+    toolsBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const isHidden = toolsPopover.hasAttribute("hidden");
+      if (isHidden) {
+        toolsPopover.removeAttribute("hidden");
+        toolsBtn.setAttribute("aria-expanded", "true");
+      } else {
+        toolsPopover.setAttribute("hidden", "");
+        toolsBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!toolsPopover.hasAttribute("hidden") && !toolsPopover.contains(e.target) && e.target !== toolsBtn) {
+        toolsPopover.setAttribute("hidden", "");
+        toolsBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+
     document.getElementById("nameSearchInput").addEventListener("keydown", (e) => {
       if (e.key === "Enter") openByTypedName();
     });
@@ -667,6 +734,8 @@
     document.getElementById("resetPlacedBtn").onclick = () => {
       placedIds.clear();
       savePlaced();
+      toolsPopover.setAttribute("hidden", "");
+      toolsBtn.setAttribute("aria-expanded", "false");
     };
 
     document.getElementById("jsonInput").onchange = (e) => {
@@ -679,6 +748,8 @@
         } catch {
           document.getElementById("statusBar").textContent = "JSON non valido";
         }
+        toolsPopover.setAttribute("hidden", "");
+        toolsBtn.setAttribute("aria-expanded", "false");
       };
       reader.readAsText(file);
     };
