@@ -6,14 +6,15 @@
   <title>Sudoku Advent — Colori & Mappa 6×12</title>
   <style>
     :root {
-      --bg: #0f1116;
-      --panel: #181b24;
-      --panel-2: #222634;
-      --text: #f3f4f6;
-      --muted: #9ca3af;
-      --accent: #7c5cff;
+      --bg: #08120e;
+      --panel: rgba(15, 31, 24, 0.92);
+      --panel-2: rgba(23, 44, 35, 0.92);
+      --text: #fbf7ef;
+      --muted: #b7c7be;
+      --gold: #f5c451;
+      --crimson: #e11d48;
       --ok: #22c55e;
-      --border: #2e3446;
+      --border: rgba(245, 196, 81, 0.24);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -21,9 +22,69 @@
     body {
       margin: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(225, 29, 72, 0.14), transparent 36%),
+        radial-gradient(circle at 85% 12%, rgba(245, 196, 81, 0.14), transparent 38%),
+        linear-gradient(180deg, #07110d 0%, #0b1913 55%, #07110d 100%);
       color: var(--text);
       padding: 14px;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    .snow-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .flake {
+      position: absolute;
+      top: -12px;
+      border-radius: 999px;
+      background: rgba(255, 250, 240, 0.72);
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
+      animation: snowFall linear infinite;
+    }
+
+    @keyframes snowFall {
+      0% {
+        transform: translate3d(0, -14px, 0) rotate(0deg);
+        opacity: 0;
+      }
+      12% {
+        opacity: 0.85;
+      }
+      88% {
+        opacity: 0.75;
+      }
+      100% {
+        transform: translate3d(28px, 105vh, 0) rotate(360deg);
+        opacity: 0;
+      }
+    }
+
+    @keyframes pulseGold {
+      0%, 100% {
+        box-shadow: 0 0 0 2px var(--gold), 0 0 12px rgba(245, 196, 81, 0.35);
+      }
+      50% {
+        box-shadow: 0 0 0 3px var(--gold), 0 0 20px rgba(245, 196, 81, 0.65);
+      }
+    }
+
+    @keyframes fadePop {
+      0% {
+        opacity: 0.55;
+        transform: translateY(4px) scale(0.99);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
     }
 
     .app {
@@ -31,21 +92,31 @@
       margin: 0 auto;
       display: grid;
       gap: 14px;
+      position: relative;
+      z-index: 1;
     }
 
     header {
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 16px;
+      border-radius: 16px;
+      padding: 14px 18px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(245, 196, 81, 0.16);
+      backdrop-filter: blur(8px);
     }
 
-    h1 { font-size: 1.1rem; margin: 0; }
+    h1 {
+      font-size: 1.15rem;
+      margin: 0;
+      color: #fff6df;
+      letter-spacing: 0.01em;
+    }
+
     .muted { color: var(--muted); font-size: 0.84rem; }
 
     .controls {
@@ -59,23 +130,42 @@
       background: var(--panel-2);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 8px 11px;
+      border-radius: 10px;
+      padding: 8px 12px;
       font-size: 0.88rem;
+      transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
     }
 
-    button, label.btn { cursor: pointer; }
+    button:hover, label.btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--gold);
+    }
+
+    button:active, label.btn:active {
+      transform: translateY(0);
+    }
 
     button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      font-weight: 600;
+      background: linear-gradient(135deg, #d97706, var(--gold));
+      color: #161105;
+      border-color: #fde68a;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(245, 196, 81, 0.25);
     }
 
     button.success {
-      background: #166534;
-      border-color: var(--ok);
-      font-weight: 600;
+      background: linear-gradient(135deg, #15803d, var(--ok));
+      color: #f4fff7;
+      border-color: #86efac;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.25);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
     }
 
     input[type="file"] { display: none; }
@@ -93,11 +183,13 @@
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
+      border-radius: 16px;
+      padding: 15px;
       display: grid;
       gap: 12px;
       align-content: start;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(8px);
     }
 
     .card-head {
@@ -106,6 +198,16 @@
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+    }
+
+    .badge-gold {
+      background: rgba(245, 196, 81, 0.14);
+      color: var(--gold);
+      border: 1px solid rgba(245, 196, 81, 0.35);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
     }
 
     .search-box {
@@ -121,23 +223,10 @@
       font-weight: 600;
     }
 
-    .suggestions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .chip {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 0.84rem;
-      cursor: pointer;
-    }
-
-    .chip:hover {
-      border-color: var(--accent);
+    .search-box input:focus {
+      outline: none;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.18);
     }
 
     .swatch-row {
@@ -155,19 +244,20 @@
       border-radius: 999px;
       padding: 6px 11px;
       font-size: 0.84rem;
+      animation: fadePop 0.25s ease;
     }
 
     .swatch-box {
       width: 18px;
       height: 18px;
       border-radius: 5px;
-      border: 1px solid rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.65);
     }
 
     .preview-box {
-      background: var(--panel-2);
+      background: rgba(11, 24, 18, 0.85);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 12px;
       display: grid;
       gap: 10px;
@@ -180,26 +270,29 @@
       width: 100%;
       max-width: 288px;
       aspect-ratio: 1 / 1;
-      border: 2px solid rgba(255, 255, 255, 0.7);
-      border-radius: 6px;
+      border: 2px solid rgba(245, 196, 81, 0.75);
+      border-radius: 8px;
       overflow: hidden;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+      animation: fadePop 0.28s ease;
     }
 
     .c-cell {
-      border-right: 1px solid rgba(0, 0, 0, 0.18);
-      border-bottom: 1px solid rgba(0, 0, 0, 0.18);
+      border-right: 1px solid rgba(0, 0, 0, 0.2);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.2);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 0.72rem;
       font-weight: 700;
-      color: rgba(255, 255, 255, 0.9);
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+      color: rgba(255, 255, 255, 0.94);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+      transition: background 0.25s ease;
     }
 
     .c-cell:nth-child(9n) { border-right: none; }
-    .c-cell.br { border-right: 2px solid rgba(255, 255, 255, 0.75); }
-    .c-cell.bb { border-bottom: 2px solid rgba(255, 255, 255, 0.75); }
+    .c-cell.br { border-right: 2px solid rgba(255, 250, 240, 0.8); }
+    .c-cell.bb { border-bottom: 2px solid rgba(255, 250, 240, 0.8); }
 
     .match-banner {
       background: var(--panel-2);
@@ -208,11 +301,13 @@
       padding: 12px;
       display: grid;
       gap: 8px;
+      transition: border-color 0.25s ease, background 0.25s ease;
     }
 
     .match-banner.found {
-      border-color: var(--ok);
-      background: #14532d33;
+      border-color: var(--gold);
+      background: linear-gradient(135deg, rgba(20, 83, 45, 0.42), rgba(127, 29, 29, 0.25));
+      animation: fadePop 0.25s ease;
     }
 
     .poster-wrap {
@@ -234,25 +329,30 @@
 
     .p-slot {
       aspect-ratio: 1 / 1;
-      border-radius: 5px;
+      border-radius: 6px;
       border: 1px solid var(--border);
       background: var(--panel-2);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      font-size: 0.68rem;
+      font-size: 0.66rem;
       padding: 2px;
       text-align: center;
+      transition: transform 0.2s ease, background 0.25s ease, border-color 0.25s ease;
     }
 
     .p-slot.placed {
+      background: rgba(34, 197, 94, 0.22);
       border-color: var(--ok);
       box-shadow: inset 0 0 0 1px var(--ok);
+      color: #dcfce7;
     }
 
     .p-slot.target {
-      outline: 3px solid #facc15;
+      border-color: var(--gold);
+      animation: pulseGold 1.8s infinite;
+      z-index: 2;
     }
 
     .mosaic-grid {
@@ -260,23 +360,27 @@
       grid-template-columns: repeat(54, 1fr);
       width: 100%;
       aspect-ratio: 54 / 108;
-      border: 1.5px solid var(--border);
-      border-radius: 6px;
+      border: 1.5px solid rgba(245, 196, 81, 0.45);
+      border-radius: 8px;
       overflow: hidden;
-      background: #11131a;
+      background: #0c1712;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
     }
 
     .m-px {
       width: 100%;
       height: 100%;
+      transition: background 0.3s ease;
     }
   </style>
 </head>
 <body>
+  <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+
   <div class="app">
     <header>
       <div>
-        <h1>Sudoku Advent — Colori & Mappa 6×12</h1>
+        <h1>Sudoku Advent — Colori &amp; Mappa 6×12</h1>
         <div class="muted" id="statusBar">Caricamento sudokus_72.json...</div>
       </div>
       <div class="controls">
@@ -293,19 +397,17 @@
       <div class="card">
         <div class="card-head">
           <strong>1. Cerca per nome del Sudoku</strong>
-          <span class="muted" id="activeBadge">Nessun blocco</span>
+          <span class="badge-gold" id="activeBadge">Nessun blocco</span>
         </div>
 
         <div class="muted">
-          Scrivi il nome stampato in alto sulla scheda: non vedrai l'elenco completo dei nomi futuri.
+          Scrivi il nome stampato in alto sulla scheda e premi Apri: non appaiono suggerimenti automatici.
         </div>
 
         <div class="search-box">
-          <input type="text" id="nameSearchInput" placeholder="Scrivi il nome del Sudoku..." autocomplete="off" />
+          <input type="text" id="nameSearchInput" placeholder="Scrivi il nome del Sudoku..." autocomplete="off" spellcheck="false" />
           <button class="primary" id="openNameBtn">Apri</button>
         </div>
-
-        <div class="suggestions" id="suggestionsBox"></div>
 
         <div class="card-head" style="margin-top: 4px;">
           <strong>Colori da utilizzare</strong>
@@ -329,12 +431,12 @@
       <div class="card">
         <div class="card-head">
           <strong>2. Posizione nel poster (6×12)</strong>
-          <span class="muted" id="placedCounter">0 / 72 inseriti</span>
+          <span class="badge-gold" id="placedCounter">0 / 72 inseriti</span>
         </div>
 
         <div class="match-banner" id="matchBanner">
           <strong id="matchTitle">Nessun Sudoku selezionato</strong>
-          <div class="muted" id="matchDetail">Cerca il nome del Sudoku a sinistra per vedere riga e colonna nel poster.</div>
+          <div class="muted" id="matchDetail">Scrivi il nome del Sudoku a sinistra per vedere riga e colonna nel poster.</div>
           <div class="controls">
             <button class="success" id="confirmPlaceBtn" disabled>Segna pezzo messo sul poster</button>
           </div>
@@ -367,6 +469,24 @@
     let placedIds = new Set(JSON.parse(localStorage.getItem(PLACED_KEY) || "[]"));
     let currentItem = null;
 
+    function spawnSnowflakes() {
+      const layer = document.getElementById("snowLayer");
+      if (!layer) return;
+      layer.innerHTML = "";
+      const count = 26;
+      for (let i = 0; i < count; i++) {
+        const flake = document.createElement("span");
+        flake.className = "flake";
+        const size = 2.5 + (i % 4) * 1.3;
+        flake.style.width = `${size}px`;
+        flake.style.height = `${size}px`;
+        flake.style.left = `${(i * 3.85) % 100}%`;
+        flake.style.animationDuration = `${9 + (i % 7) * 2.2}s`;
+        flake.style.animationDelay = `${-((i % 10) * 1.4)}s`;
+        layer.appendChild(flake);
+      }
+    }
+
     function savePlaced() {
       localStorage.setItem(PLACED_KEY, JSON.stringify([...placedIds]));
       renderPosterAndMosaic();
@@ -381,7 +501,7 @@
           cell.className = "c-cell";
           if (c === 2 || c === 5) cell.classList.add("br");
           if (r === 2 || r === 5) cell.classList.add("bb");
-          cell.style.background = "#141720";
+          cell.style.background = "#102119";
           grid.appendChild(cell);
         }
       }
@@ -414,7 +534,11 @@
       });
 
       const grid = document.getElementById("coloredPreviewGrid");
+      grid.style.animation = "none";
+      void grid.offsetWidth;
+      grid.style.animation = "fadePop 0.28s ease";
       grid.innerHTML = "";
+
       for (let r = 0; r < 9; r++) {
         for (let c = 0; c < 9; c++) {
           const hx = String(hexGrid[r]?.[c] || "#666666").toUpperCase();
@@ -440,10 +564,12 @@
 
       document.getElementById("activeBadge").textContent = label;
       document.getElementById("nameSearchInput").value = label;
-      document.getElementById("suggestionsBox").innerHTML = "";
 
       const banner = document.getElementById("matchBanner");
+      banner.classList.remove("found");
+      void banner.offsetWidth;
       banner.classList.add("found");
+
       document.getElementById("matchTitle").textContent =
         `${label} → Riga ${it.grid_pos.row}, Colonna ${it.grid_pos.col}`;
       document.getElementById("matchDetail").textContent =
@@ -475,7 +601,7 @@
       for (let i = 0; i < 54 * 108; i++) {
         const px = document.createElement("div");
         px.className = "m-px";
-        px.style.background = "#141720";
+        px.style.background = "#0d1b15";
         mosaic.appendChild(px);
       }
     }
@@ -492,7 +618,7 @@
       });
 
       const pxEls = document.querySelectorAll("#mosaicGrid .m-px");
-      for (let i = 0; i < pxEls.length; i++) pxEls[i].style.background = "#141720";
+      for (let i = 0; i < pxEls.length; i++) pxEls[i].style.background = "#0d1b15";
 
       for (const it of items) {
         if (!placedIds.has(it.id)) continue;
@@ -508,32 +634,16 @@
       }
     }
 
-    function updateSuggestions() {
-      const q = document.getElementById("nameSearchInput").value.trim().toLowerCase();
-      const box = document.getElementById("suggestionsBox");
-      box.innerHTML = "";
-      if (!q || !items.length) return;
-
-      const matches = items
-        .filter((it) => (it.codename || "").toLowerCase().includes(q))
-        .slice(0, 6);
-
-      matches.forEach((it) => {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "chip";
-        chip.textContent = it.codename || `#${it.id}`;
-        chip.onclick = () => selectItem(it);
-        box.appendChild(chip);
-      });
-    }
-
     function openByTypedName() {
       const q = document.getElementById("nameSearchInput").value.trim().toLowerCase();
       if (!q || !items.length) return;
       const exact = items.find((it) => (it.codename || "").toLowerCase() === q);
-      const partial = exact || items.find((it) => (it.codename || "").toLowerCase().includes(q));
-      if (partial) selectItem(partial);
+      if (exact) {
+        selectItem(exact);
+      } else {
+        document.getElementById("matchDetail").textContent =
+          "Nome non trovato: controlla l'ortografia scritta sulla scheda.";
+      }
     }
 
     function initDataset(data) {
@@ -543,7 +653,6 @@
       renderPosterAndMosaic();
     }
 
-    document.getElementById("nameSearchInput").addEventListener("input", updateSuggestions);
     document.getElementById("nameSearchInput").addEventListener("keydown", (e) => {
       if (e.key === "Enter") openByTypedName();
     });
@@ -574,6 +683,7 @@
       reader.readAsText(file);
     };
 
+    spawnSnowflakes();
     buildEmptyColoredPreview();
 
     fetch("sudokus_72.json")
