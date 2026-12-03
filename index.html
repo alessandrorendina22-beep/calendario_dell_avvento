@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sudoku Advent — Colori & Mappa 6×12</title>
+  <title>Sudoku Advent</title>
   <style>
     :root {
       --bg: #08120e;
@@ -108,7 +108,6 @@
       gap: 10px;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(245, 196, 81, 0.16);
       backdrop-filter: blur(8px);
-      position: relative;
     }
 
     h1 {
@@ -125,31 +124,9 @@
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
-      position: relative;
     }
 
-    .tools-popover {
-      position: absolute;
-      top: calc(100% + 8px);
-      right: 0;
-      background: #0d1d16;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      min-width: 168px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
-      z-index: 20;
-      animation: fadePop 0.18s ease;
-    }
-
-    .tools-popover[hidden] {
-      display: none;
-    }
-
-    button, label.btn, select, input[type="number"], input[type="text"] {
+    button, input[type="text"] {
       background: var(--panel-2);
       color: var(--text);
       border: 1px solid var(--border);
@@ -159,12 +136,12 @@
       transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
     }
 
-    button:hover, label.btn:hover {
+    button:hover {
       transform: translateY(-1px);
       border-color: var(--gold);
     }
 
-    button:active, label.btn:active {
+    button:active {
       transform: translateY(0);
     }
 
@@ -182,25 +159,6 @@
       border-color: #86efac;
       font-weight: 700;
       box-shadow: 0 4px 14px rgba(34, 197, 94, 0.25);
-    }
-
-    button.ghost-btn {
-      padding: 6px 10px;
-      font-size: 0.8rem;
-      color: var(--muted);
-      background: rgba(16, 33, 25, 0.7);
-    }
-
-    button.danger-item {
-      color: #fda4af;
-      border-color: rgba(225, 29, 72, 0.35);
-      text-align: left;
-    }
-
-    .tools-popover label.btn,
-    .tools-popover button {
-      width: 100%;
-      text-align: left;
     }
 
     button:disabled {
@@ -322,13 +280,6 @@
     .c-cell {
       border-right: 1px solid rgba(0, 0, 0, 0.2);
       border-bottom: 1px solid rgba(0, 0, 0, 0.2);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: rgba(255, 255, 255, 0.94);
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
       transition: background 0.25s ease;
     }
 
@@ -418,23 +369,11 @@
 </head>
 <body>
   <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+  <input type="file" id="jsonInput" accept=".json" />
 
   <div class="app">
     <header>
-      <div>
-        <h1>Sudoku Advent — Colori &amp; Mappa 6×12</h1>
-        <div class="muted" id="statusBar">Caricamento sudokus_72.json...</div>
-      </div>
-      <div class="controls">
-        <button class="ghost-btn" id="toolsToggleBtn" type="button" aria-expanded="false">⋯</button>
-        <div class="tools-popover" id="toolsPopover" hidden>
-          <label class="btn">
-            Carica JSON
-            <input type="file" id="jsonInput" accept=".json" />
-          </label>
-          <button class="danger-item" id="resetPlacedBtn" type="button">Reset pezzi</button>
-        </div>
-      </div>
+      <h1>Sudoku Advent</h1>
     </header>
 
     <div class="layout">
@@ -463,11 +402,11 @@
         <div class="preview-box">
           <div class="card-head" style="width: 100%;">
             <strong style="font-size: 0.92rem;">Anteprima colorazione 9×9</strong>
-            <span class="muted">Come viene il blocco</span>
+            <span class="muted">Solo colori</span>
           </div>
           <div class="colored-9x9" id="coloredPreviewGrid"></div>
           <div class="muted" id="previewHint">
-            Apri un Sudoku per vedere i colori da usare e l'anteprima del blocco finito.
+            Apri un Sudoku per vedere i colori da usare e l'anteprima cromatica del blocco.
           </div>
         </div>
       </div>
@@ -554,7 +493,6 @@
 
     function renderColorsAndPreview(it) {
       const hexGrid = it.rendered_hex || [];
-      const solGrid = it.solution || [];
 
       const counts = new Map();
       hexGrid.forEach((row) =>
@@ -587,19 +525,17 @@
       for (let r = 0; r < 9; r++) {
         for (let c = 0; c < 9; c++) {
           const hx = String(hexGrid[r]?.[c] || "#666666").toUpperCase();
-          const num = solGrid[r]?.[c] || "";
           const cell = document.createElement("div");
           cell.className = "c-cell";
           if (c === 2 || c === 5) cell.classList.add("br");
           if (r === 2 || r === 5) cell.classList.add("bb");
           cell.style.background = hx;
-          cell.textContent = num;
           grid.appendChild(cell);
         }
       }
 
       document.getElementById("previewHint").textContent =
-        "Anteprima del blocco 9×9 completato e colorato con i colori qui sopra.";
+        "Anteprima cromatica del blocco 9×9 senza numeri.";
     }
 
     function selectItem(it) {
@@ -693,32 +629,17 @@
 
     function initDataset(data) {
       items = data;
-      document.getElementById("statusBar").textContent = `Caricati ${items.length} Sudoku`;
       buildPosterAndMosaicShell();
       renderPosterAndMosaic();
     }
 
-    const toolsBtn = document.getElementById("toolsToggleBtn");
-    const toolsPopover = document.getElementById("toolsPopover");
-
-    toolsBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const isHidden = toolsPopover.hasAttribute("hidden");
-      if (isHidden) {
-        toolsPopover.removeAttribute("hidden");
-        toolsBtn.setAttribute("aria-expanded", "true");
-      } else {
-        toolsPopover.setAttribute("hidden", "");
-        toolsBtn.setAttribute("aria-expanded", "false");
-      }
-    });
-
-    document.addEventListener("click", (e) => {
-      if (!toolsPopover.hasAttribute("hidden") && !toolsPopover.contains(e.target) && e.target !== toolsBtn) {
-        toolsPopover.setAttribute("hidden", "");
-        toolsBtn.setAttribute("aria-expanded", "false");
-      }
-    });
+    window.sudokuAdventAdmin = {
+      openJsonPicker: () => document.getElementById("jsonInput").click(),
+      resetPlaced: () => {
+        placedIds.clear();
+        savePlaced();
+      },
+    };
 
     document.getElementById("nameSearchInput").addEventListener("keydown", (e) => {
       if (e.key === "Enter") openByTypedName();
@@ -731,13 +652,6 @@
       savePlaced();
     };
 
-    document.getElementById("resetPlacedBtn").onclick = () => {
-      placedIds.clear();
-      savePlaced();
-      toolsPopover.setAttribute("hidden", "");
-      toolsBtn.setAttribute("aria-expanded", "false");
-    };
-
     document.getElementById("jsonInput").onchange = (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -746,10 +660,8 @@
         try {
           initDataset(JSON.parse(reader.result));
         } catch {
-          document.getElementById("statusBar").textContent = "JSON non valido";
+          console.warn("JSON non valido");
         }
-        toolsPopover.setAttribute("hidden", "");
-        toolsBtn.setAttribute("aria-expanded", "false");
       };
       reader.readAsText(file);
     };
@@ -763,10 +675,7 @@
         return r.json();
       })
       .then(initDataset)
-      .catch(() => {
-        document.getElementById("statusBar").textContent =
-          "Carica sudokus_72.json oppure apri il sito su GitHub Pages";
-      });
+      .catch(() => {});
   </script>
 </body>
 </html>
