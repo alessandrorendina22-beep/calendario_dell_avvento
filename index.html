@@ -424,7 +424,6 @@
         <div class="search-box">
           <input type="text" id="nameSearchInput" placeholder="Scrivi il nome del Sudoku..." autocomplete="off" spellcheck="false" />
           <button class="primary" id="openNameBtn">Apri</button>
-          <button class="secondary-soft" id="clearSearchBtn" type="button">Pulisci</button>
         </div>
 
         <div class="card-head" style="margin-top: 4px;">
@@ -742,11 +741,6 @@
       if (e.key === "Enter") openByTypedName();
     });
     document.getElementById("openNameBtn").onclick = openByTypedName;
-
-    document.getElementById("clearSearchBtn").onclick = () => {
-      document.getElementById("nameSearchInput").value = "";
-      document.getElementById("nameSearchInput").focus();
-    };
 
     document.getElementById("confirmPlaceBtn").onclick = () => {
       if (!currentItem) return;
