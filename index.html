@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sudoku Advent — Scanner & Mappa Poster</title>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <title>Sudoku Advent — Guida & Mappa 6×12</title>
   <style>
     :root {
       --bg: #0f1116;
@@ -56,15 +55,16 @@
       align-items: center;
     }
 
-    button, label.btn, select, input[type="number"] {
+    button, label.btn, select, input[type="number"], input[type="text"] {
       background: var(--panel-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 9px;
       padding: 8px 11px;
       font-size: 0.88rem;
-      cursor: pointer;
     }
+
+    button, label.btn { cursor: pointer; }
 
     button.primary {
       background: var(--accent);
@@ -105,35 +105,20 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
-    .camera-box {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 4 / 3;
-      background: #090a0d;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      overflow: hidden;
+    .quick-id-box {
       display: flex;
+      gap: 8px;
       align-items: center;
-      justify-content: center;
+      flex-wrap: wrap;
     }
 
-    video, canvas.preview-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .reticle {
-      position: absolute;
-      width: 66%;
-      aspect-ratio: 1 / 1;
-      border: 2px dashed rgba(124, 92, 255, 0.9);
-      border-radius: 10px;
-      pointer-events: none;
-      box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+    .quick-id-box input {
+      width: 90px;
+      text-align: center;
+      font-weight: 700;
     }
 
     .grid-9x9 {
@@ -176,13 +161,46 @@
     .g-cell.br { border-right: 2.5px solid #fff; }
     .g-cell.bb { border-bottom: 2.5px solid #fff; }
 
+    .swatch-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .swatch-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 0.84rem;
+    }
+
+    .swatch-box {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+    }
+
+    .rule-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+
     .match-banner {
       background: var(--panel-2);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px;
       display: grid;
-      gap: 6px;
+      gap: 8px;
     }
 
     .match-banner.found {
@@ -229,12 +247,6 @@
 
     .p-slot.target {
       outline: 3px solid #facc15;
-      animation: pulse 1s infinite alternate;
-    }
-
-    @keyframes pulse {
-      from { transform: scale(1); }
-      to { transform: scale(1.05); }
     }
 
     .mosaic-grid {
@@ -258,7 +270,7 @@
   <div class="app">
     <header>
       <div>
-        <h1>Sudoku Advent — Scanner & Posizionamento 6×12</h1>
+        <h1>Sudoku Advent — Colori & Mappa 6×12</h1>
         <div class="muted" id="statusBar">Caricamento sudokus_72.json...</div>
       </div>
       <div class="controls">
@@ -271,64 +283,66 @@
     </header>
 
     <div class="layout">
-      <!-- Sinistra: Fotocamera + Griglia di verifica/inserimento rapido -->
+      <!-- Sinistra: Selezione rapida ID / Giorno + Griglia filtro opzionale + Legenda colori -->
       <div class="card">
         <div class="card-head">
-          <strong>1. Scannerizza Sudoku finito</strong>
-          <span class="muted" id="ocrState">Pronto</span>
+          <strong>1. Scegli Sudoku o cerca per cifre</strong>
+          <span class="muted" id="activeBadge">Nessun blocco</span>
         </div>
 
-        <div class="camera-box">
-          <video id="video" playsinline autoplay muted></video>
-          <canvas id="captureCanvas" class="preview-img" style="display:none;"></canvas>
-          <div class="reticle"></div>
-        </div>
-
-        <div class="controls">
-          <button class="primary" id="startCamBtn">Avvia camera</button>
-          <button id="scanFrameBtn">Leggi griglia</button>
-          <label class="btn">
-            Foto da galleria
-            <input type="file" id="photoInput" accept="image/*" />
-          </label>
-          <button id="clearGridBtn">Svuota griglia</button>
+        <div class="quick-id-box">
+          <span class="muted">Numero # (1–72):</span>
+          <input type="number" id="idJumpInput" min="1" max="72" placeholder="#" />
+          <button class="primary" id="idJumpBtn">Apri #</button>
+          <select id="sudokuSelect"></select>
         </div>
 
         <div class="muted">
-          Se la camera non legge qualche cifra, tocca le caselle qui sotto e inserisci i numeri che vedi: basta anche solo 4–6 cifre per trovare il Sudoku esatto.
+          Oppure inserisci 3–5 cifre note nella griglia qui sotto per trovare il blocco corrispondente senza OCR:
         </div>
 
-        <div class="grid-9x9" id="inputGrid"></div>
+        <div class="grid-9x9" id="filterGrid"></div>
+
+        <div class="controls">
+          <button id="matchFilterBtn">Cerca match cifre</button>
+          <button id="clearFilterBtn">Svuota cifre</button>
+        </div>
+
+        <div class="card-head" style="margin-top: 4px;">
+          <strong>Colori del blocco selezionato</strong>
+          <span class="muted" id="modeText"></span>
+        </div>
+        <div class="swatch-row" id="swatchRow"></div>
+        <div id="rulesBox" class="rule-box">Seleziona un Sudoku per vedere i codici colore.</div>
       </div>
 
-      <!-- Destra: Risultato match + Mappa poster 6x12 + Mosaico live -->
+      <!-- Destra: Posizione nel poster 6x12 + Mosaico -->
       <div class="card">
         <div class="card-head">
-          <strong>2. Dove va nel poster (6×12)</strong>
+          <strong>2. Posizione nel poster (6×12)</strong>
           <span class="muted" id="placedCounter">0 / 72 inseriti</span>
         </div>
 
         <div class="match-banner" id="matchBanner">
-          <strong id="matchTitle">Nessun Sudoku riconosciuto ancora</strong>
-          <div class="muted" id="matchDetail">Inquadra un Sudoku completato o inserisci alcuni numeri nella griglia.</div>
-          <div class="controls" style="margin-top: 4px;">
-            <button class="success" id="confirmPlaceBtn" disabled>Conferma posizione sul poster</button>
-            <select id="manualSudokuSelect"></select>
+          <strong id="matchTitle">Nessun Sudoku selezionato</strong>
+          <div class="muted" id="matchDetail">Scegli un numero # o tocca una casella sulla mappa 6×12.</div>
+          <div class="controls">
+            <button class="success" id="confirmPlaceBtn" disabled>Segna pezzo messo sul poster</button>
           </div>
         </div>
 
         <div class="poster-wrap">
           <div>
             <div class="card-head" style="margin-bottom: 6px;">
-              <strong style="font-size: 0.9rem;">Mappa griglia (Riga, Col)</strong>
-              <span class="muted">Verde = già messo</span>
+              <strong style="font-size: 0.9rem;">Mappa (Riga, Col)</strong>
+              <span class="muted">Verde = messo</span>
             </div>
             <div class="poster-grid" id="posterGrid"></div>
           </div>
 
           <div>
             <div class="card-head" style="margin-bottom: 6px;">
-              <strong style="font-size: 0.9rem;">Quadro 54×108 (pezzi sbloccati)</strong>
+              <strong style="font-size: 0.9rem;">Mosaico 54×108</strong>
               <span class="muted" id="mosaicPct">0%</span>
             </div>
             <div class="mosaic-grid" id="mosaicGrid"></div>
@@ -342,20 +356,27 @@
     const PLACED_KEY = "sudoku_advent_placed_v1";
     let items = [];
     let placedIds = new Set(JSON.parse(localStorage.getItem(PLACED_KEY) || "[]"));
-    let matchedItem = null;
-    let userGrid = Array.from({ length: 9 }, () => Array(9).fill(0));
-    let stream = null;
+    let currentItem = null;
+    let filterGrid = Array.from({ length: 9 }, () => Array(9).fill(0));
 
-    const video = document.getElementById("video");
-    const captureCanvas = document.getElementById("captureCanvas");
+    function getDayForId(id) {
+      const idx = Math.max(0, id - 1);
+      let count = 0;
+      for (let d = 1; d <= 25; d++) {
+        const n = d <= 22 ? 3 : 2;
+        if (idx < count + n) return d;
+        count += n;
+      }
+      return 25;
+    }
 
     function savePlaced() {
       localStorage.setItem(PLACED_KEY, JSON.stringify([...placedIds]));
       renderPosterAndMosaic();
     }
 
-    function buildInputGrid() {
-      const el = document.getElementById("inputGrid");
+    function buildFilterGrid() {
+      const el = document.getElementById("filterGrid");
       el.innerHTML = "";
       for (let r = 0; r < 9; r++) {
         for (let c = 0; c < 9; c++) {
@@ -368,12 +389,11 @@
           inp.type = "text";
           inp.inputMode = "numeric";
           inp.maxLength = 1;
-          inp.value = userGrid[r][c] ? String(userGrid[r][c]) : "";
           inp.oninput = () => {
-            const cleaned = inp.value.replace(/[^1-9]/g, "");
-            inp.value = cleaned;
-            userGrid[r][c] = cleaned ? Number(cleaned) : 0;
-            findBestMatch();
+            const v = inp.value.replace(/[^1-9]/g, "");
+            inp.value = v;
+            filterGrid[r][c] = v ? Number(v) : 0;
+            matchFromFilter();
           };
           cell.appendChild(inp);
           el.appendChild(cell);
@@ -381,78 +401,108 @@
       }
     }
 
-    function syncInputGridUI() {
-      const inputs = document.querySelectorAll("#inputGrid input");
-      for (let r = 0; r < 9; r++) {
-        for (let c = 0; c < 9; c++) {
-          inputs[r * 9 + c].value = userGrid[r][c] ? String(userGrid[r][c]) : "";
-        }
-      }
+    function clearFilterInputs() {
+      filterGrid = Array.from({ length: 9 }, () => Array(9).fill(0));
+      document.querySelectorAll("#filterGrid input").forEach((i) => (i.value = ""));
     }
 
-    function findBestMatch() {
+    function matchFromFilter() {
       if (!items.length) return;
-      const nonZero = [];
+      const clues = [];
       for (let r = 0; r < 9; r++) {
         for (let c = 0; c < 9; c++) {
-          if (userGrid[r][c] !== 0) nonZero.push([r, c, userGrid[r][c]]);
+          if (filterGrid[r][c] !== 0) clues.push([r, c, filterGrid[r][c]]);
         }
       }
-
-      if (nonZero.length === 0) {
-        matchedItem = null;
-        renderMatchBanner(null, 0, 0);
-        return;
-      }
+      if (!clues.length) return;
 
       let best = null;
       let bestScore = -1;
-      let secondScore = -1;
-
       for (const it of items) {
         let score = 0;
-        for (const [r, c, val] of nonZero) {
-          const pVal = it.puzzle?.[r]?.[c] ?? 0;
-          const sVal = it.solution?.[r]?.[c] ?? 0;
-          if (pVal === val) score += 3;
-          else if (sVal === val) score += 1;
-          else if (pVal !== 0) score -= 2;
+        for (const [r, c, val] of clues) {
+          if ((it.puzzle?.[r]?.[c] ?? 0) === val) score += 3;
+          else if ((it.solution?.[r]?.[c] ?? 0) === val) score += 1;
+          else if ((it.puzzle?.[r]?.[c] ?? 0) !== 0) score -= 2;
         }
         if (score > bestScore) {
-          secondScore = bestScore;
           bestScore = score;
           best = it;
-        } else if (score > secondScore) {
-          secondScore = score;
         }
       }
-
-      matchedItem = bestScore > 0 ? best : null;
-      renderMatchBanner(matchedItem, bestScore, secondScore);
-      renderPosterAndMosaic();
+      if (best && bestScore > 0) selectItem(best);
     }
 
-    function renderMatchBanner(item, bestScore, secondScore) {
-      const banner = document.getElementById("matchBanner");
-      const title = document.getElementById("matchTitle");
-      const detail = document.getElementById("matchDetail");
-      const btn = document.getElementById("confirmPlaceBtn");
-      const sel = document.getElementById("manualSudokuSelect");
+    function renderLegendForItem(it) {
+      document.getElementById("modeText").textContent = it.legend_mode || "standard";
 
-      if (!item) {
-        banner.classList.remove("found");
-        title.textContent = "Nessun match chiaro";
-        detail.textContent = "Inserisci o inquadra più numeri della griglia per identificare il pezzo.";
-        btn.disabled = true;
-        return;
+      const counts = new Map();
+      (it.rendered_hex || []).forEach((row) =>
+        row.forEach((hx) => {
+          const u = String(hx).toUpperCase();
+          counts.set(u, (counts.get(u) || 0) + 1);
+        })
+      );
+      const ordered = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([hx]) => hx);
+      const hexToCode = new Map(ordered.map((hx, i) => [hx, `C${i + 1}`]));
+
+      const swatchRow = document.getElementById("swatchRow");
+      swatchRow.innerHTML = "";
+      ordered.forEach((hx) => {
+        const pill = document.createElement("div");
+        pill.className = "swatch-pill";
+        pill.innerHTML = `<span class="swatch-box" style="background:${hx}"></span><strong>${hexToCode.get(hx)}</strong><span class="muted">${hx}</span>`;
+        swatchRow.appendChild(pill);
+      });
+
+      const mapDigits = (dMap) => {
+        const out = [];
+        for (let d = 1; d <= 9; d++) {
+          const raw = dMap?.[String(d)] || dMap?.[d];
+          if (!raw) continue;
+          const code = hexToCode.get(String(raw).toUpperCase()) || raw;
+          out.push(`${d}→${code}`);
+        }
+        return out.join(" · ");
+      };
+
+      const parts = [];
+      const legends = it.legends || {};
+      if (legends.whole_9x9) parts.push(`<strong>Griglia 9×9:</strong> ${mapDigits(legends.whole_9x9)}`);
+      if (legends.box_3x3) {
+        Object.entries(legends.box_3x3).forEach(([q, qm]) => {
+          parts.push(`<strong>Q${Number(q) + 1}:</strong> ${mapDigits(qm)}`);
+        });
       }
+      if (legends.row) {
+        Object.entries(legends.row).forEach(([r, rm]) => {
+          parts.push(`<strong>R${Number(r) + 1}:</strong> ${mapDigits(rm)}`);
+        });
+      }
+      document.getElementById("rulesBox").innerHTML = parts.length
+        ? parts.join("<br>")
+        : "Usa i quadratini colore qui sopra per associare i codici C1..Cn.";
+    }
 
-      sel.value = String(item.id);
-      const confidence = bestScore > secondScore ? "Match sicuro" : "Match possibile";
+    function selectItem(it) {
+      if (!it) return;
+      currentItem = it;
+      const day = getDayForId(it.id);
+
+      document.getElementById("sudokuSelect").value = String(it.id);
+      document.getElementById("idJumpInput").value = String(it.id);
+      document.getElementById("activeBadge").textContent = `Giorno ${day} · #${it.id}`;
+
+      const banner = document.getElementById("matchBanner");
       banner.classList.add("found");
-      title.textContent = `Riconosciuto Sudoku #${item.id} → Riga ${item.grid_pos.row}, Colonna ${item.grid_pos.col}`;
-      detail.textContent = `${confidence} (punteggio ${bestScore}). Posizionalo alla riga ${item.grid_pos.row}, colonna ${item.grid_pos.col} del poster 6×12.`;
-      btn.disabled = false;
+      document.getElementById("matchTitle").textContent =
+        `Sudoku #${it.id} (Giorno ${day}) → Riga ${it.grid_pos.row}, Colonna ${it.grid_pos.col}`;
+      document.getElementById("matchDetail").textContent =
+        `Posizione nel poster 6×12: Riga ${it.grid_pos.row}, Colonna ${it.grid_pos.col}.`;
+      document.getElementById("confirmPlaceBtn").disabled = false;
+
+      renderLegendForItem(it);
+      renderPosterAndMosaic();
     }
 
     function buildPosterAndMosaicShell() {
@@ -470,12 +520,7 @@
         slot.className = "p-slot";
         slot.dataset.id = String(it.id);
         slot.innerHTML = `<strong>R${it.grid_pos.row}C${it.grid_pos.col}</strong><span>#${it.id}</span>`;
-        slot.onclick = () => {
-          matchedItem = it;
-          document.getElementById("manualSudokuSelect").value = String(it.id);
-          renderMatchBanner(it, 99, 0);
-          renderPosterAndMosaic();
-        };
+        slot.onclick = () => selectItem(it);
         poster.appendChild(slot);
       });
 
@@ -490,19 +535,16 @@
     function renderPosterAndMosaic() {
       if (!items.length) return;
       document.getElementById("placedCounter").textContent = `${placedIds.size} / ${items.length} inseriti`;
-      const pct = Math.round((placedIds.size / items.length) * 100);
-      document.getElementById("mosaicPct").textContent = `${pct}%`;
+      document.getElementById("mosaicPct").textContent = `${Math.round((placedIds.size / items.length) * 100)}%`;
 
       document.querySelectorAll(".p-slot").forEach((el) => {
         const id = Number(el.dataset.id);
         el.classList.toggle("placed", placedIds.has(id));
-        el.classList.toggle("target", Boolean(matchedItem && matchedItem.id === id));
+        el.classList.toggle("target", Boolean(currentItem && currentItem.id === id));
       });
 
       const pxEls = document.querySelectorAll("#mosaicGrid .m-px");
-      for (let i = 0; i < pxEls.length; i++) {
-        pxEls[i].style.background = "#141720";
-      }
+      for (let i = 0; i < pxEls.length; i++) pxEls[i].style.background = "#141720";
 
       for (const it of items) {
         if (!placedIds.has(it.id)) continue;
@@ -511,127 +553,45 @@
         const hexGrid = it.rendered_hex || [];
         for (let r = 0; r < 9; r++) {
           for (let c = 0; c < 9; c++) {
-            const x = cOff + c;
-            const y = rOff + r;
             const hx = hexGrid[r]?.[c] || "#666666";
-            pxEls[y * 54 + x].style.background = hx;
+            pxEls[(rOff + r) * 54 + (cOff + c)].style.background = hx;
           }
         }
-      }
-    }
-
-    async function runOcrOnCanvas(sourceEl) {
-      const ctx = captureCanvas.getContext("2d");
-      const w = sourceEl.videoWidth || sourceEl.width || 640;
-      const h = sourceEl.videoHeight || sourceEl.height || 480;
-      captureCanvas.width = w;
-      captureCanvas.height = h;
-      ctx.drawImage(sourceEl, 0, 0, w, h);
-
-      // Ritaglia il riquadro centrale mirato
-      const side = Math.min(w, h) * 0.66;
-      const sx = (w - side) / 2;
-      const sy = (h - side) / 2;
-
-      const cropCanvas = document.createElement("canvas");
-      cropCanvas.width = 540;
-      cropCanvas.height = 540;
-      const cctx = cropCanvas.getContext("2d");
-      cctx.drawImage(captureCanvas, sx, sy, side, side, 0, 0, 540, 540);
-
-      document.getElementById("ocrState").textContent = "Lettura cifre...";
-      const { data } = await Tesseract.recognize(cropCanvas, "eng", {
-        tessedit_char_whitelist: "123456789",
-      });
-
-      // Prova ad associare i numeri riconosciuti alle celle approssimative 9x9
-      const cellPx = 540 / 9;
-      let detectedCount = 0;
-      for (const word of data.words || []) {
-        const digitMatch = (word.text || "").match(/[1-9]/);
-        if (!digitMatch) continue;
-        const bbox = word.bbox;
-        const cx = (bbox.x0 + bbox.x1) / 2;
-        const cy = (bbox.y0 + bbox.y1) / 2;
-        const col = Math.min(8, Math.max(0, Math.floor(cx / cellPx)));
-        const row = Math.min(8, Math.max(0, Math.floor(cy / cellPx)));
-        userGrid[row][col] = Number(digitMatch[0]);
-        detectedCount++;
-      }
-
-      syncInputGridUI();
-      findBestMatch();
-      document.getElementById("ocrState").textContent =
-        detectedCount > 0 ? `Trovate ${detectedCount} cifre` : "Poche cifre lette, rifinisci a mano";
-    }
-
-    async function startCamera() {
-      try {
-        if (stream) stream.getTracks().forEach((t) => t.stop());
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
-          audio: false,
-        });
-        captureCanvas.style.display = "none";
-        video.style.display = "block";
-        video.srcObject = stream;
-        document.getElementById("ocrState").textContent = "Camera attiva";
-      } catch {
-        document.getElementById("ocrState").textContent = "Camera non disponibile, usa 'Foto da galleria' o la griglia";
       }
     }
 
     function initDataset(data) {
       items = data;
       document.getElementById("statusBar").textContent = `Caricati ${items.length} Sudoku`;
-      const sel = document.getElementById("manualSudokuSelect");
+      const sel = document.getElementById("sudokuSelect");
       sel.innerHTML = "";
       items.forEach((it) => {
         const opt = document.createElement("option");
         opt.value = String(it.id);
-        opt.textContent = `#${it.id} (R${it.grid_pos.row},C${it.grid_pos.col})`;
+        opt.textContent = `#${it.id} · G${getDayForId(it.id)} (R${it.grid_pos.row},C${it.grid_pos.col})`;
         sel.appendChild(opt);
       });
       sel.onchange = () => {
         const found = items.find((x) => String(x.id) === sel.value);
-        if (found) {
-          matchedItem = found;
-          renderMatchBanner(found, 99, 0);
-          renderPosterAndMosaic();
-        }
+        if (found) selectItem(found);
       };
 
       buildPosterAndMosaicShell();
-      renderPosterAndMosaic();
+      selectItem(items[0]);
     }
 
-    document.getElementById("startCamBtn").onclick = startCamera;
-    document.getElementById("scanFrameBtn").onclick = () => {
-      if (video.srcObject) runOcrOnCanvas(video);
-      else startCamera().then(() => setTimeout(() => runOcrOnCanvas(video), 600));
+    document.getElementById("idJumpBtn").onclick = () => {
+      const targetId = Number(document.getElementById("idJumpInput").value);
+      const found = items.find((x) => x.id === targetId);
+      if (found) selectItem(found);
     };
 
-    document.getElementById("photoInput").onchange = (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const img = new Image();
-      img.onload = () => {
-        video.style.display = "none";
-        captureCanvas.style.display = "block";
-        runOcrOnCanvas(img);
-      };
-      img.src = URL.createObjectURL(file);
-    };
-
-    document.getElementById("clearGridBtn").onclick = () => {
-      userGrid = Array.from({ length: 9 }, () => Array(9).fill(0));
-      syncInputGridUI();
-      findBestMatch();
-    };
+    document.getElementById("matchFilterBtn").onclick = matchFromFilter;
+    document.getElementById("clearFilterBtn").onclick = clearFilterInputs;
 
     document.getElementById("confirmPlaceBtn").onclick = () => {
-      if (!matchedItem) return;
-      placedIds.add(matchedItem.id);
+      if (!currentItem) return;
+      placedIds.add(currentItem.id);
       savePlaced();
     };
 
@@ -654,7 +614,7 @@
       reader.readAsText(file);
     };
 
-    buildInputGrid();
+    buildFilterGrid();
 
     fetch("sudokus_72.json")
       .then((r) => {
@@ -664,7 +624,7 @@
       .then(initDataset)
       .catch(() => {
         document.getElementById("statusBar").textContent =
-          "Apri con un server locale oppure carica sudokus_72.json con il bottone in alto";
+          "Carica sudokus_72.json oppure apri il sito su GitHub Pages";
       });
   </script>
 </body>
