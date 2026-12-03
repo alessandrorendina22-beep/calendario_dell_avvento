@@ -158,20 +158,48 @@
     }
 
     .swatch-box {
-      width: 16px;
-      height: 16px;
-      border-radius: 4px;
-      border: 1px solid rgba(255, 255, 255, 0.45);
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.55);
     }
 
-    .rule-box {
+    .preview-box {
       background: var(--panel-2);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 0.86rem;
-      line-height: 1.45;
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+      justify-items: center;
     }
+
+    .colored-9x9 {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      width: 100%;
+      max-width: 288px;
+      aspect-ratio: 1 / 1;
+      border: 2px solid rgba(255, 255, 255, 0.7);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .c-cell {
+      border-right: 1px solid rgba(0, 0, 0, 0.18);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.9);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+    }
+
+    .c-cell:nth-child(9n) { border-right: none; }
+    .c-cell.br { border-right: 2px solid rgba(255, 255, 255, 0.75); }
+    .c-cell.bb { border-bottom: 2px solid rgba(255, 255, 255, 0.75); }
 
     .match-banner {
       background: var(--panel-2);
@@ -261,7 +289,7 @@
     </header>
 
     <div class="layout">
-      <!-- Sinistra: Ricerca per nome + Legenda colori -->
+      <!-- Sinistra: Ricerca per nome + Colori e anteprima 9x9 -->
       <div class="card">
         <div class="card-head">
           <strong>1. Cerca per nome del Sudoku</strong>
@@ -280,11 +308,21 @@
         <div class="suggestions" id="suggestionsBox"></div>
 
         <div class="card-head" style="margin-top: 4px;">
-          <strong>Colori del blocco selezionato</strong>
-          <span class="muted" id="modeText"></span>
+          <strong>Colori da utilizzare</strong>
+          <span class="muted" id="colorCountText"></span>
         </div>
         <div class="swatch-row" id="swatchRow"></div>
-        <div id="rulesBox" class="rule-box">Cerca e apri il nome di un Sudoku per vedere i codici colore.</div>
+
+        <div class="preview-box">
+          <div class="card-head" style="width: 100%;">
+            <strong style="font-size: 0.92rem;">Anteprima colorazione 9×9</strong>
+            <span class="muted">Come viene il blocco</span>
+          </div>
+          <div class="colored-9x9" id="coloredPreviewGrid"></div>
+          <div class="muted" id="previewHint">
+            Apri un Sudoku per vedere i colori da usare e l'anteprima del blocco finito.
+          </div>
+        </div>
       </div>
 
       <!-- Destra: Posizione nel poster 6x12 + Mosaico -->
@@ -334,73 +372,65 @@
       renderPosterAndMosaic();
     }
 
-    function renderLegendForItem(it) {
-      document.getElementById("modeText").textContent = it.legend_mode || "standard";
+    function buildEmptyColoredPreview() {
+      const grid = document.getElementById("coloredPreviewGrid");
+      grid.innerHTML = "";
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const cell = document.createElement("div");
+          cell.className = "c-cell";
+          if (c === 2 || c === 5) cell.classList.add("br");
+          if (r === 2 || r === 5) cell.classList.add("bb");
+          cell.style.background = "#141720";
+          grid.appendChild(cell);
+        }
+      }
+    }
+
+    function renderColorsAndPreview(it) {
+      const hexGrid = it.rendered_hex || [];
+      const solGrid = it.solution || [];
 
       const counts = new Map();
-      (it.rendered_hex || []).forEach((row) =>
+      hexGrid.forEach((row) =>
         row.forEach((hx) => {
           const u = String(hx).toUpperCase();
           counts.set(u, (counts.get(u) || 0) + 1);
         })
       );
-      const ordered = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([hx]) => hx);
-      const hexToCode = new Map(ordered.map((hx, i) => [hx, `C${i + 1}`]));
+      const orderedColors = [...counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .map(([hx, cnt]) => ({ hx, cnt }));
+
+      document.getElementById("colorCountText").textContent = `${orderedColors.length} colori`;
 
       const swatchRow = document.getElementById("swatchRow");
       swatchRow.innerHTML = "";
-      ordered.forEach((hx) => {
+      orderedColors.forEach(({ hx, cnt }) => {
         const pill = document.createElement("div");
         pill.className = "swatch-pill";
-        pill.innerHTML = `<span class="swatch-box" style="background:${hx}"></span><strong>${hexToCode.get(hx)}</strong><span class="muted">${hx}</span>`;
+        pill.innerHTML = `<span class="swatch-box" style="background:${hx}"></span><span>${hx}</span><span class="muted">(${cnt})</span>`;
         swatchRow.appendChild(pill);
       });
 
-      const mapDigits = (dMap) => {
-        const out = [];
-        for (let d = 1; d <= 9; d++) {
-          const raw = dMap?.[String(d)] || dMap?.[d];
-          if (!raw) continue;
-          const code = hexToCode.get(String(raw).toUpperCase()) || raw;
-          out.push(`${d}→${code}`);
+      const grid = document.getElementById("coloredPreviewGrid");
+      grid.innerHTML = "";
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const hx = String(hexGrid[r]?.[c] || "#666666").toUpperCase();
+          const num = solGrid[r]?.[c] || "";
+          const cell = document.createElement("div");
+          cell.className = "c-cell";
+          if (c === 2 || c === 5) cell.classList.add("br");
+          if (r === 2 || r === 5) cell.classList.add("bb");
+          cell.style.background = hx;
+          cell.textContent = num;
+          grid.appendChild(cell);
         }
-        return out.join(" · ");
-      };
-
-      const parts = [];
-      const legends = it.legends || {};
-      if (legends.whole_9x9) parts.push(`<strong>Griglia 9×9:</strong> ${mapDigits(legends.whole_9x9)}`);
-      if (legends.box_3x3) {
-        Object.entries(legends.box_3x3).forEach(([q, qm]) => {
-          parts.push(`<strong>Q${Number(q) + 1}:</strong> ${mapDigits(qm)}`);
-        });
-      }
-      if (legends.row) {
-        Object.entries(legends.row).forEach(([r, rm]) => {
-          parts.push(`<strong>R${Number(r) + 1}:</strong> ${mapDigits(rm)}`);
-        });
       }
 
-      const overrides = legends.cell_overrides || it.cell_overrides || {};
-      const ovEntries = Object.entries(overrides);
-      if (ovEntries.length) {
-        const formattedOv = ovEntries
-          .map(([coord, hx]) => {
-            const [rStr, cStr] = String(coord).split(",");
-            const code = hexToCode.get(String(hx).toUpperCase()) || hx;
-            const rNum = Number(rStr) + 1;
-            const cNum = Number(cStr) + 1;
-            return Number.isFinite(rNum) && Number.isFinite(cNum)
-              ? `(R${rNum},C${cNum})→${code}`
-              : `${coord}→${code}`;
-          })
-          .join(" · ");
-        parts.push(`<strong>Singole celle:</strong> ${formattedOv}`);
-      }
-
-      document.getElementById("rulesBox").innerHTML = parts.length
-        ? parts.join("<br>")
-        : "Usa i quadratini colore qui sopra per associare i codici C1..Cn.";
+      document.getElementById("previewHint").textContent =
+        "Anteprima del blocco 9×9 completato e colorato con i colori qui sopra.";
     }
 
     function selectItem(it) {
@@ -420,7 +450,7 @@
         `Posizione nel poster 6×12: Riga ${it.grid_pos.row}, Colonna ${it.grid_pos.col}.`;
       document.getElementById("confirmPlaceBtn").disabled = false;
 
-      renderLegendForItem(it);
+      renderColorsAndPreview(it);
       renderPosterAndMosaic();
     }
 
@@ -543,6 +573,8 @@
       };
       reader.readAsText(file);
     };
+
+    buildEmptyColoredPreview();
 
     fetch("sudokus_72.json")
       .then((r) => {
